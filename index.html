@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS V14 | Shadow IDE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Plus+Jakarta+Sans:wght@300;700&display=swap');
+        
+        :root { --neon: #00f2ff; --bg: #050508; --card: rgba(15, 15, 25, 0.7); }
+        body { background: var(--bg); color: white; font-family: 'Plus Jakarta Sans', sans-serif; overflow: hidden; height: 100vh; }
+        
+        .nexus-border { border: 1px solid rgba(0, 242, 255, 0.1); transition: 0.3s; }
+        .nexus-border:hover { border-color: var(--neon); box-shadow: 0 0 15px rgba(0, 242, 255, 0.2); }
+        
+        .glass { background: var(--card); backdrop-filter: blur(15px); border-radius: 24px; }
+        
+        /* Animated Sidebar */
+        .nav-link { position: relative; overflow: hidden; }
+        .nav-link::after { content: ''; position: absolute; left: 0; bottom: 0; width: 0; height: 2px; background: var(--neon); transition: 0.4s; }
+        .nav-link:hover::after { width: 100%; }
+
+        /* Code Editor Styling */
+        #codeEditor { font-family: 'Fira Code', monospace; background: transparent; border: none; outline: none; caret-color: var(--neon); }
+        
+        /* Copy Notification */
+        #toast { visibility: hidden; min-width: 200px; background-color: var(--neon); color: #000; text-align: center; border-radius: 50px; padding: 10px; position: fixed; z-index: 100; bottom: 100px; left: 50%; transform: translateX(-50%); font-weight: bold; }
+        #toast.show { visibility: visible; animation: fadeInUp 0.5s, fadeOut 0.5s 1.5s; }
+
+        @keyframes fadeInUp { from { bottom: 0; opacity: 0; } to { bottom: 100px; opacity: 1; } }
+        @keyframes fadeOut { from { bottom: 100px; opacity: 1; } to { bottom: 0; opacity: 0; } }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row p-2 gap-2">
+
+    <div id="toast">CODE COPIED! 📋</div>
+
+    <aside class="w-full md:w-72 glass p-6 flex flex-col nexus-border animate__animated animate__fadeInLeft">
+        <div class="flex items-center gap-4 mb-10">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center shadow-[0_0_20px_rgba(0,242,255,0.4)]">
+                <span class="font-black text-xl italic">N</span>
+            </div>
+            <div>
+                <h1 class="font-black tracking-tighter text-xl">NEXUS <span class="text-cyan-400">V14</span></h1>
+                <p class="text-[10px] text-gray-500 font-bold tracking-[3px]">SHADOW_IDE</p>
+            </div>
+        </div>
+
+        <nav class="space-y-4 flex-1">
+            <div onclick="switchTab('ai')" id="tab-ai" class="nav-link p-4 flex items-center gap-4 cursor-pointer text-cyan-400 font-bold bg-cyan-500/10 rounded-2xl">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> AI Architect
+            </div>
+            <div onclick="switchTab('lua')" id="tab-lua" class="nav-link p-4 flex items-center gap-4 cursor-pointer opacity-60 hover:opacity-100">
+                <i class="fa-solid fa-code"></i> Lua Executor
+            </div>
+            <div onclick="switchTab('web')" id="tab-web" class="nav-link p-4 flex items-center gap-4 cursor-pointer opacity-60 hover:opacity-100">
+                <i class="fa-brands fa-html5"></i> Web Lab
+            </div>
+        </nav>
+
+        <button onclick="openConfig()" class="mt-auto p-4 border border-dashed border-white/10 rounded-2xl hover:border-cyan-500/50 transition-all">
+            <i class="fa-solid fa-key mr-2 opacity-50"></i> API SETTINGS
+        </button>
+    </aside>
+
+    <main class="flex-1 glass nexus-border overflow-hidden relative flex flex-col animate__animated animate__fadeIn">
+        
+        <div id="ai-section" class="flex-1 overflow-y-auto p-6 space-y-6 pb-32">
+            <div class="p-6 bg-white/5 rounded-3xl border-l-8 border-cyan-500 animate__animated animate__zoomIn">
+                <p class="text-sm opacity-80 italic">"Bhai Aqdas, logic tyar hai. Kya build karein?"</p>
+            </div>
+            <div id="chatDisplay" class="space-y-6"></div>
+        </div>
+
+        <div id="editor-section" class="flex-1 hidden flex flex-col p-4 animate__animated animate__fadeInUp">
+            <div class="flex-1 bg-black/40 rounded-3xl p-6 relative group">
+                <button onclick="copyEditorCode()" class="absolute top-4 right-4 bg-white/10 p-2 rounded-lg hover:bg-cyan-500 transition-all opacity-0 group-hover:opacity-100">
+                    <i class="fa-solid fa-copy"></i>
+                </button>
+                <textarea id="codeEditor" class="w-full h-full text-sm" placeholder="-- Type your script here..."></textarea>
+            </div>
+            <div class="h-40 mt-4 bg-black/60 rounded-3xl p-4 font-mono text-[11px] text-green-400 overflow-y-auto border border-white/5">
+                <div class="flex justify-between border-b border-white/5 pb-2 mb-2">
+                    <span class="text-gray-500 uppercase">System_Console</span>
+                    <button onclick="document.getElementById('consoleOut').innerText = ''" class="text-red-500">CLEAR</button>
+                </div>
+                <div id="consoleOut">> System Ready...</div>
+            </div>
+        </div>
+
+        <div class="absolute bottom-6 left-0 right-0 px-6 flex justify-center">
+            <div id="ai-input-bar" class="w-full max-w-4xl bg-black/80 border border-white/10 p-2 rounded-full flex items-center gap-2 shadow-2xl">
+                <input id="aiInput" type="text" placeholder="Ask Nexus AI..." class="flex-1 bg-transparent px-4 py-2 outline-none text-sm">
+                <button onclick="askAI()" class="bg-cyan-500 h-12 w-12 rounded-full shadow-[0_0_20px_rgba(0,242,255,0.4)] hover:scale-105 active:scale-95 transition-all">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+
+            <div id="editor-input-bar" class="hidden w-full max-w-4xl flex gap-4">
+                <button onclick="runCode()" class="flex-1 py-4 bg-gradient-to-r from-cyan-600 to-blue-700 rounded-full font-black tracking-widest shadow-lg active:scale-95 transition-all">EXECUTE</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-link').forEach(el => {
+                el.classList.remove('bg-cyan-500/10', 'text-cyan-400', 'font-bold');
+                el.classList.add('opacity-60');
+            });
+            document.getElementById(`tab-${tab}`).classList.add('bg-cyan-500/10', 'text-cyan-400', 'font-bold');
+            document.getElementById(`tab-${tab}`).classList.remove('opacity-60');
+
+            if(tab === 'ai') {
+                document.getElementById('ai-section').classList.remove('hidden');
+                document.getElementById('editor-section').classList.add('hidden');
+                document.getElementById('ai-input-bar').classList.remove('hidden');
+                document.getElementById('editor-input-bar').classList.add('hidden');
+            } else {
+                document.getElementById('ai-section').classList.add('hidden');
+                document.getElementById('editor-section').classList.remove('hidden');
+                document.getElementById('ai-input-bar').classList.add('hidden');
+                document.getElementById('editor-input-bar').classList.remove('hidden');
+            }
+        }
+
+        async function askAI() {
+            const input = document.getElementById('aiInput');
+            const prompt = input.value;
+            if(!prompt) return;
+            
+            const chat = document.getElementById('chatDisplay');
+            chat.innerHTML += `<div class="flex justify-end animate__animated animate__fadeInRight"><div class="bg-cyan-600 p-4 rounded-3xl rounded-tr-none text-sm max-w-[80%] shadow-xl">${prompt}</div></div>`;
+            input.value = '';
+
+            const key = localStorage.getItem('nx_key');
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        model: "google/gemini-2.0-flash-exp:free",
+                        messages: [{role: "user", content: prompt}]
+                    })
+                });
+                const data = await res.json();
+                const aiResponse = data.choices[0].message.content;
+
+                const bubble = document.createElement('div');
+                bubble.className = "p-6 glass border border-white/5 animate__animated animate__fadeInLeft relative group";
+                bubble.innerHTML = `
+                    <button onclick="copyToClipboard(this)" class="absolute top-4 right-4 text-[10px] bg-white/10 px-3 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-all">COPY</button>
+                    <div class="text-sm prose prose-invert max-w-none">${marked.parse(aiResponse)}</div>
+                    <button onclick="injectAndRun(\`${aiResponse.replace(/`/g, '\\`').match(/
+http://googleusercontent.com/immersive_entry_chip/0
+
+### 💡 Kya karna hai?
+1.  Is code ko apni file mein replace kar.
+2.  OpenRouter API key daal (Sidebar mein **API Settings** button hai).
+3.  AI se code banwa, aur upar **"COPY"** button dikhega agar tujhe kahin aur paste karna hai, warna seedha **"INJECT"** daba de!
+
+Bhai, ye interface ab tere **Oppo** par kisi premium app jaisa lagega. Bata, animation smooth lag rahi hai ya thodi slow karun? 🦾🔥😎💀✨
